@@ -26,7 +26,7 @@ interface FloatingPlayerProps {
  * and going back to the main window (button, double-click or P) is the
  * way out.
  *
- * Everything but the controls drags the window. Windows sends the page no
+ * On Windows, everything but the controls drags the window. Windows sends the page no
  * mouse events over a drag area, so hover comes from the shell when it can
  * track it (Electron polls the cursor), else from the page's own pointer
  * events, and the shell handles the double-click.
@@ -72,6 +72,7 @@ export function FloatingPlayer({ container, stream, audio, onReturn }: FloatingP
   return createPortal(
     <div
       className={styles.floating}
+      data-drag={shellTracksHover ? "window" : "native"}
       data-chrome={hovered ? "shown" : "hidden"}
       onPointerEnter={shellTracksHover ? undefined : () => setHovered(true)}
       onPointerLeave={shellTracksHover ? undefined : () => setHovered(false)}

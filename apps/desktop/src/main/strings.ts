@@ -4,10 +4,12 @@
 import { app } from "electron";
 import { resolveSupportedLocale } from "@relay/core";
 
-// The few texts the main process shows itself (the tray), in the
+// The few texts the main process shows itself, in the
 // system language like the UI. The UI's own strings live in packages/ui.
 
 interface MainStrings {
+  chooseSource: string;
+  cancel: string;
   trayOpen: string;
   trayQuit: string;
   tooltipIdle: string;
@@ -19,6 +21,8 @@ interface MainStrings {
 
 const STRINGS: Record<"en" | "pt-BR", MainStrings> = {
   en: {
+    chooseSource: "Which screen or window do you want to share?",
+    cancel: "Cancel",
     trayOpen: "Open Relay",
     trayQuit: "Quit",
     tooltipIdle: "Relay",
@@ -28,6 +32,8 @@ const STRINGS: Record<"en" | "pt-BR", MainStrings> = {
     hintBody: "It stays here in the notification area. To close it for good, right-click the icon and choose Quit.",
   },
   "pt-BR": {
+    chooseSource: "Qual tela ou janela você quer compartilhar?",
+    cancel: "Cancelar",
     trayOpen: "Abrir o Relay",
     trayQuit: "Sair",
     tooltipIdle: "Relay",

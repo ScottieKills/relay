@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The port between the shared UI and whatever shell hosts it (Electron on
-// Windows today, Capacitor on phones later, a plain browser for dev). The
+// Windows and Linux, Capacitor on phones, a plain browser for dev). The
 // UI only ever talks to a Platform and decides what to show from
 // `capabilities` — never by sniffing for Electron — so a new shell is "write
 // one adapter", not "fork the UI".
@@ -10,6 +10,9 @@
 import type { LogFn } from "./log";
 
 export type Theme = "dark" | "light";
+
+/** Reserved capture ID when selection happens in the system picker. */
+export const SYSTEM_PICKER_ID = "portal";
 
 export type CaptureSourceKind = "screen" | "window";
 
@@ -28,7 +31,7 @@ export type ContentHint = "detail" | "motion";
 
 export interface CaptureOptions {
   contentHint: ContentHint;
-  /** Add system audio (minus Discord, see audiocap) when the platform can. */
+  /** Attach output audio if supported. Check mixesAllAudio for voice chat inclusion. */
   audio?: boolean;
   frameRate?: { ideal: number; max: number };
 }
@@ -36,7 +39,11 @@ export interface CaptureOptions {
 export interface PlatformCapabilities {
   /** Can start a broadcast (desktop only in v1). */
   host: boolean;
-  /** Can send system audio minus Discord (phase 2, desktop audiocap helper). */
+  /** The desktop prompts for a source during capture instead of listing thumbnails. */
+  systemPicker?: boolean;
+  /** Output mix includes voice chat and other apps, even for window capture. */
+  mixesAllAudio?: boolean;
+  /** Can attach an output audio track to a broadcast. */
   systemAudio: boolean;
   /** How the viewer's mini player is provided. */
   floating: "window" | "pip" | "none";

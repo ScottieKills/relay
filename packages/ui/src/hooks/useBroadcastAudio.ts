@@ -6,12 +6,14 @@ import { usePlatform } from "../platform/PlatformContext";
 
 const KEY = "broadcast.audio";
 
-/** Whether broadcasts carry system audio (default on), remembered between sessions. */
+/** Only remember the preference when the backend can filter voice chat. */
 export function useBroadcastAudio(): [boolean, (enabled: boolean) => void] {
-  const { storage } = usePlatform();
-  const [enabled, setEnabledState] = useState(true);
+  const { storage, capabilities } = usePlatform();
+  const optIn = capabilities.mixesAllAudio;
+  const [enabled, setEnabledState] = useState(!optIn);
 
   useEffect(() => {
+    if (optIn) return;
     let cancelled = false;
     void storage.get<unknown>(KEY).then((stored) => {
       if (!cancelled && typeof stored === "boolean") setEnabledState(stored);
@@ -19,14 +21,14 @@ export function useBroadcastAudio(): [boolean, (enabled: boolean) => void] {
     return () => {
       cancelled = true;
     };
-  }, [storage]);
+  }, [storage, optIn]);
 
   const setEnabled = useCallback(
     (next: boolean) => {
       setEnabledState(next);
-      void storage.set(KEY, next);
+      if (!optIn) void storage.set(KEY, next);
     },
-    [storage],
+    [storage, optIn],
   );
 
   return [enabled, setEnabled];

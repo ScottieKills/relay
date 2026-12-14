@@ -29,6 +29,7 @@ export function watchForeground(
   onChange: (state: ForegroundState) => void,
   onLost: () => void,
 ): (() => void) | null {
+  if (process.platform !== "win32") return null;
   const exe = resolveNativeTool("winlist");
   if (!exe) {
     console.warn("winlist.exe not found; the mini player won't step aside for fullscreen games");

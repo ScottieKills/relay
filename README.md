@@ -1,6 +1,6 @@
 # Relay
 
-Peer-to-peer screen sharing for Windows. One person broadcasts a monitor or a window, everyone else types a six-character code and watches. Video and sound go straight from the broadcaster's PC to each viewer over WebRTC; there is no Relay server in the middle.
+Peer-to-peer screen sharing for Windows and Linux (experimental). One person broadcasts a monitor or a window, everyone else types a six-character code and watches. Video and sound go straight from the broadcaster's PC to each viewer over WebRTC; there is no Relay server in the middle.
 
 Built for watching a friend's screen during a voice call: the broadcast can carry the PC's sound **without** echoing the call's voices back.
 
@@ -19,7 +19,7 @@ Built for watching a friend's screen during a voice call: the broadcast can carr
 - Change to another screen or window mid-broadcast, keeping the code and every viewer.
 - Lives in the notification area: closing the window keeps the broadcast going, and quitting mid-broadcast asks first.
 
-**Watching (Windows and Android)**
+**Watching (Windows, Linux and Android)**
 
 - Full-bleed player with volume, fullscreen and controls that hide after a couple of seconds. On touch, a tap shows or hides them.
 - Mini player:
@@ -44,6 +44,31 @@ Built for watching a friend's screen during a voice call: the broadcast can carr
 | `P` | Mini player |
 
 Every shortcut also has a button.
+
+## Linux desktop (experimental)
+
+On Arch or CachyOS with KDE Wayland, install Node.js 22+, npm, PipeWire,
+xdg-desktop-portal and xdg-desktop-portal-kde. From the repository root:
+
+```sh
+npm ci
+npm run package -w @relay/desktop
+./apps/desktop/release/linux-unpacked/relay
+```
+
+Keep the unpacked directory together. Choose **Enter code** to watch a
+Windows host using the same six-character codes and signaling settings.
+For broadcasting, choose **Go live**, set quality, then confirm
+and select a screen or window in the desktop portal. Cancel to retry.
+
+**Send sound** is off for each new Linux broadcast. With `libpulse` and
+`pipewire-pulse` installed, enable it to share all sound from the default
+output, including voice calls and notifications, even for window shares.
+If the output monitor is unavailable, Relay continues with video alone.
+
+Per-app sound filtering, the tray, fullscreen-game detection and installer
+updates are Windows-only. Closing the Linux window quits Relay. Rebuild
+to update. No Windows native helpers are required.
 
 ## Installing
 
@@ -111,7 +136,7 @@ Relay keeps its settings in `%APPDATA%\Relay\settings.json`. Under the `session`
 ### Requirements
 
 - [Node.js](https://nodejs.org/) 22+.
-- Windows 10 2004+ to run the desktop app.
+- Windows 10 2004+ or Linux (tested on CachyOS with KDE Wayland) for the desktop app.
 - For sound and the window filter, build the native helpers with CMake and the MSVC build tools: see [`native/audiocap`](native/audiocap/README.md) and [`native/winlist`](native/winlist/README.md). Without them Relay still runs, video only, and lists every capturable window.
 
 The UI, the core and the tests also run on Linux and macOS (CI runs them on Ubuntu).

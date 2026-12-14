@@ -67,6 +67,7 @@ describe("useChildWindow + FloatingPlayer", () => {
     expect(root.dataset.chrome).toBe("hidden");
     expect(child.document.querySelector('input[type="range"]')).not.toBeNull();
     expect(child.document.querySelector('button[aria-label="Leave"]')).toBeNull();
+    expect(root.dataset.drag).toBe("native");
     fireEvent.doubleClick(child.document.querySelector("video")!);
     expect(onReturn).toHaveBeenCalled();
   });
@@ -83,6 +84,7 @@ describe("useChildWindow + FloatingPlayer", () => {
     });
     render(<Harness onReturn={() => {}} onClosed={() => {}} platform={platform} />);
     const root = child.document.querySelector("[data-chrome]") as HTMLElement;
+    expect(root.dataset.drag).toBe("window");
     // Pointer events are ignored: Windows doesn't send them over the grip.
     fireEvent.pointerEnter(root);
     expect(root.dataset.chrome).toBe("hidden");

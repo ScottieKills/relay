@@ -3,7 +3,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, clipboard, desktopCapturer, ipcMain, Menu, nativeTheme, screen, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, screen, session, shell } from "electron";
 import type { CaptureSource, SessionKind, Theme } from "@relay/core";
 import { IPC } from "../shared/api";
 import { claimInstanceProfile } from "./instance";
@@ -14,12 +14,16 @@ import { applyUpdate, checkForUpdate, getUpdateStatus, installOnQuit, scheduleUp
 import { createTray, type RelayTray } from "./tray";
 import { watchForeground, type ForegroundState } from "./foregroundWatch";
 import { log, logStartup, openLogFolder, writeLog } from "./logger";
+import { mainStrings } from "./strings";
+import { selectCapture } from "./capture";
 import { parseLogEntry } from "@relay/core";
 
 // null: an installed Relay is already running; it gets "second-instance"
 // and shows itself, and this copy just quits.
 const instanceNumber = claimInstanceProfile();
 if (instanceNumber === null) app.quit();
+const isWindows = process.platform === "win32";
+const systemPicker = process.platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland";
 const devServerUrl = process.env.VITE_DEV_SERVER_URL;
 
 let mainWindow: BrowserWindow | null = null;
@@ -53,7 +57,7 @@ async function listSources(): Promise<CaptureSource[]> {
       thumbnailSize: { width: 400, height: 225 },
       fetchWindowIcons: true,
     }),
-    listOpenWindows(),
+    isWindows ? listOpenWindows() : null,
   ]);
   const openHwnds = openWindows ? new Set(openWindows.map((window) => window.hwnd)) : null;
   const isOpenWindow = (id: string) => {
@@ -95,11 +99,11 @@ function registerIpc() {
   ipcMain.handle(IPC.audioStop, (event, captureId: unknown) =>
     stopAudio(event.sender.id, typeof captureId === "number" ? captureId : undefined),
   );
-  ipcMain.handle(IPC.updateGetStatus, () => getUpdateStatus());
-  ipcMain.handle(IPC.updateCheck, async () => {
-    await checkForUpdate();
-  });
-  ipcMain.handle(IPC.updateApply, () => applyUpdate());
+  if (isWindows) {
+    ipcMain.handle(IPC.updateGetStatus, () => getUpdateStatus());
+    ipcMain.handle(IPC.updateCheck, () => checkForUpdate());
+    ipcMain.handle(IPC.updateApply, () => applyUpdate());
+  }
   ipcMain.on(IPC.quitAnswer, (_event, confirmed: unknown) => {
     confirmingQuit = false;
     if (confirmed !== true) return;
@@ -108,7 +112,7 @@ function registerIpc() {
   });
   ipcMain.on(IPC.session, (_event, value: unknown) => {
     currentSession = value === "broadcasting" || value === "watching" ? value : null;
-    setSessionActive(currentSession !== null);
+    if (isWindows) setSessionActive(currentSession !== null);
     tray?.setSession(currentSession);
   });
   ipcMain.on(IPC.log, (_event, value: unknown) => {
@@ -154,26 +158,33 @@ function registerPermissionHandlers() {
 }
 
 function registerDisplayMediaHandler() {
-  // getDisplayMedia() in the renderer lands here instead of Chromium's
-  // own picker: we hand back whatever source our picker chose. Audio is
-  // deliberately not offered (Chromium's loopback would include Discord);
-  // system audio comes from the audiocap helper instead (main/audio.ts).
+  // Capture audio separately through the platform backend.
   session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
-    // Only the id matters here: a 0x0 thumbnail skips rendering a
-    // preview of every window just to find the one already chosen.
-    const sources = await desktopCapturer.getSources({
-      types: ["screen", "window"],
-      thumbnailSize: { width: 0, height: 0 },
-    });
-    const source = sources.find((candidate) => candidate.id === chosenSourceId);
+    const id = chosenSourceId;
     chosenSourceId = null;
-    if (source) {
-      callback({ video: source });
-    } else {
-      // Rejects the getDisplayMedia() promise (e.g. the window closed
-      // between picking it and starting).
-      callback({});
+    if (!id) return callback(null);
+    let source: Electron.DesktopCapturerSource | undefined;
+    try {
+      const sources = await desktopCapturer.getSources({
+        types: ["screen", "window"],
+        thumbnailSize: { width: 0, height: 0 },
+      });
+      source = await selectCapture(id, systemPicker, sources, async (choices) => {
+        const owner = mainWindow;
+        if (!owner || owner.isDestroyed()) return -1;
+        const strings = mainStrings();
+        const { response } = await dialog.showMessageBox(owner, {
+          message: strings.chooseSource,
+          buttons: [strings.cancel, ...choices.map((item, i) => `${i + 1}. ${item.name || item.id}`)],
+          cancelId: 0,
+          defaultId: 0,
+        });
+        return response - 1;
+      });
+    } catch {
+      // Cancelling the system dialog can reject getSources.
     }
+    callback(source ? { video: source } : null);
   });
 }
 
@@ -199,7 +210,10 @@ function createWindow() {
         `--relay-version=${app.getVersion()}`,
         `--relay-instance=${instanceNumber}`,
         `--relay-audio=${isAudioAvailable() ? "1" : "0"}`,
-        `--relay-packaged=${app.isPackaged ? "1" : "0"}`,
+        `--relay-mixes-audio=${process.platform === "linux" ? "1" : "0"}`,
+        `--relay-shell-hover=${isWindows ? "1" : "0"}`,
+        `--relay-system-picker=${systemPicker ? "1" : "0"}`,
+        `--relay-updates=${isWindows && app.isPackaged ? "1" : "0"}`,
       ],
     },
   });
@@ -217,7 +231,12 @@ function createWindow() {
   // The X hides Relay to the tray instead of quitting, so a broadcast
   // keeps going; the tray's Quit (or quitting from anywhere) closes it.
   window.on("close", (event) => {
-    if (quitting || !tray) return;
+    if (quitting) return;
+    if (!tray) {
+      event.preventDefault();
+      app.quit();
+      return;
+    }
     event.preventDefault();
     window.hide();
     tray.showStillRunningHint();
@@ -245,10 +264,11 @@ function createWindow() {
     // The mini player replaces the main window until it closes.
     window.hide();
     returnOnDoubleClick(child);
-    const stopManaging = manageFloating(child, window);
+    // Only Windows has a native double-click hook for the draggable video.
+    const stopManaging = isWindows ? manageFloating(child, window) : undefined;
     child.on("closed", () => {
       if (floatingWindow === child) floatingWindow = null;
-      stopManaging();
+      stopManaging?.();
       if (!window.isDestroyed()) window.show();
     });
   });
@@ -371,7 +391,7 @@ function sameDisplay(window: BrowserWindow, [left, top, right, bottom]: Foregrou
 const FLOATING_SIZE = { width: 480, height: 270 };
 const FLOATING_MARGIN = 24;
 
-/** Frameless, always-on-top 16:9 window in the bottom-right of the main window's screen. */
+/** Always-on-top 16:9 window in the bottom-right of the main window's screen. */
 function floatingWindowOptions(owner: BrowserWindow): Electron.BrowserWindowConstructorOptions {
   const { workArea } = screen.getDisplayMatching(owner.getBounds());
   return {
@@ -380,12 +400,13 @@ function floatingWindowOptions(owner: BrowserWindow): Electron.BrowserWindowCons
     y: workArea.y + workArea.height - FLOATING_SIZE.height - FLOATING_MARGIN,
     minWidth: 240,
     minHeight: 135,
-    frame: false,
+    // Give the compositor a title bar for moving the window on Linux.
+    frame: !isWindows,
     resizable: true,
     maximizable: false,
     minimizable: false,
     fullscreenable: false,
-    skipTaskbar: true,
+    skipTaskbar: isWindows,
     alwaysOnTop: true,
     backgroundColor: "#000000",
     title: "Relay",
@@ -512,21 +533,23 @@ app.on("second-instance", () => showApp());
 app.whenReady().then(() => {
   if (instanceNumber === null) return;
   logStartup(instanceNumber);
-  tray = createTray({
-    onOpen: showApp,
-    onQuit: () => app.quit(),
-    hintShown: () => storeGet(HINT_KEY) === true,
-    markHintShown: () => storeSet(HINT_KEY, true),
-  });
+  if (isWindows) {
+    tray = createTray({
+      onOpen: showApp,
+      onQuit: () => app.quit(),
+      hintShown: () => storeGet(HINT_KEY) === true,
+      markHintShown: () => storeSet(HINT_KEY, true),
+    });
+  }
   registerIpc();
   registerPermissionHandlers();
   registerDisplayMediaHandler();
   createWindow();
-  scheduleUpdateChecks();
+  if (isWindows) scheduleUpdateChecks();
 });
 
 app.on("window-all-closed", () => app.quit());
 app.on("will-quit", () => {
   stopAllAudio();
-  installOnQuit();
+  if (isWindows) installOnQuit();
 });

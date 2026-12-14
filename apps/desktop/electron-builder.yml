@@ -25,14 +25,19 @@ win:
   target: dir
   icon: build/icon.ico
   signAndEditExecutable: true
-# Native helpers ship next to the app and are found through
-# process.resourcesPath/bin (src/main/nativeTools.ts). Build them first
-# with CMake (native/*/build).
-extraResources:
-  # The tray icon (src/main/tray.ts); the exe embeds its own copy.
-  - from: build/icon.ico
-    to: icon.ico
-  - from: ../../native/audiocap/build/audiocap.exe
-    to: bin/audiocap.exe
-  - from: ../../native/winlist/build/winlist.exe
-    to: bin/winlist.exe
+  # Native helpers ship next to the app and are found through
+  # process.resourcesPath/bin (src/main/nativeTools.ts). Build them first
+  # with CMake (native/*/build).
+  extraResources:
+    # The tray icon (src/main/tray.ts); the exe embeds its own copy.
+    - from: build/icon.ico
+      to: icon.ico
+    - from: ../../native/audiocap/build/audiocap.exe
+      to: bin/audiocap.exe
+    - from: ../../native/winlist/build/winlist.exe
+      to: bin/winlist.exe
+linux:
+  target: dir
+  executableName: relay
+  icon: build/icon.png
+  category: Network

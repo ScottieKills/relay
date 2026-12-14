@@ -33,6 +33,8 @@ export const ptBR: Strings = {
     qualityLabel: "Qualidade",
     title: "Compartilhar a tela",
     switchTitle: "Trocar fonte",
+    screenName: "Tela",
+    systemPicker: "Escolha uma tela ou janela no seletor do sistema",
     streamingLabel: "O que você está transmitindo",
     change: "Trocar",
     cancel: "Cancelar",
@@ -51,6 +53,7 @@ export const ptBR: Strings = {
     fps30Hint: "Texto e código",
     applyFailed: "Não foi possível aplicar essa qualidade nessa fonte.",
     audioLabel: "Transmitir som",
+    mixDescription: "Transmite todo o áudio da saída padrão, incluindo o Discord e outros aplicativos, mesmo ao compartilhar uma única janela.",
     audioDescription: "Uma janela manda só o som do próprio programa. Um monitor manda tudo, menos o Discord.",
   },
   dialog: {

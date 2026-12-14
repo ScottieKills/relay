@@ -4,6 +4,6 @@ import { defineConfig } from "vitest/config";
 // environment (core is plain Node, ui needs jsdom + React plugin).
 export default defineConfig({
   test: {
-    projects: ["packages/core", "packages/ui"],
+    projects: ["packages/core", "packages/ui", "apps/desktop"],
   },
 });

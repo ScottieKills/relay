@@ -3,7 +3,7 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { CaptureSource, Platform } from "@relay/core";
+import { SYSTEM_PICKER_ID, type CaptureSource, type Platform } from "@relay/core";
 import { PlatformContext } from "../platform/PlatformContext";
 import { fakePlatform } from "../test/fakePlatform";
 import { GoLiveDialog } from "./GoLiveDialog";
@@ -33,6 +33,20 @@ function renderDialog(overrides: Partial<Platform> = {}, mode: "start" | "switch
 const withAudio = { capabilities: { host: true, systemAudio: true, floating: "window", selfUpdate: false } } as const;
 
 describe("GoLiveDialog", () => {
+  it("waits for confirmation before opening the system picker", async () => {
+    const user = userEvent.setup();
+    const listSources = vi.fn(async () => SOURCES);
+    const { captureSource, onStarted } = renderDialog({
+      listSources,
+      capabilities: { ...withAudio.capabilities, systemAudio: false, systemPicker: true },
+    });
+    expect(listSources).not.toHaveBeenCalled();
+    expect(captureSource).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go live" }));
+    expect(captureSource).toHaveBeenCalledWith(SYSTEM_PICKER_ID, expect.objectContaining({ audio: false }));
+    expect(onStarted).toHaveBeenCalledWith(expect.objectContaining({ sourceName: "Screen" }));
+  });
+
   it("names monitors by position, and lists windows on their tab", async () => {
     const user = userEvent.setup();
     renderDialog();
@@ -64,6 +78,19 @@ describe("GoLiveDialog", () => {
     expect(screen.getByRole("switch", { name: /Send sound/ })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Go live" }));
     expect(captureSource).toHaveBeenLastCalledWith("screen:1:0", expect.objectContaining({ audio: true }));
+  });
+
+  it("requires a fresh opt-in for unfiltered output audio", async () => {
+    const user = userEvent.setup();
+    const { captureSource } = renderDialog({
+      capabilities: { ...withAudio.capabilities, systemPicker: true, mixesAllAudio: true },
+    });
+    const sound = screen.getByRole("switch", { name: /Send sound/ });
+    expect(sound).not.toBeChecked();
+    expect(screen.getByText(/including Discord/)).toBeInTheDocument();
+    await user.click(sound);
+    await user.click(screen.getByRole("button", { name: "Go live" }));
+    expect(captureSource).toHaveBeenCalledWith(SYSTEM_PICKER_ID, expect.objectContaining({ audio: true }));
   });
 
   it("hides the sound switch where the platform can't send audio", async () => {
