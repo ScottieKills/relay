@@ -1,4 +1,4 @@
-# Only used to produce the unpacked app folder (release/win-unpacked).
+# Windows uses the unpacked folder. Linux builds a standalone AppImage.
 # The installer itself is Inno Setup (installer/relay.iss), same as
 # Umbra, so there's deliberately no nsis target here.
 appId: com.davidambz.relay
@@ -39,5 +39,9 @@ win:
 linux:
   target: dir
   executableName: relay
+  syncDesktopName: true
   icon: build/icon.png
   category: Network
+appImage:
+  executableArgs: []
+  artifactName: Relay-${version}.AppImage

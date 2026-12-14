@@ -32,7 +32,7 @@ Built for watching a friend's screen during a voice call: the broadcast can carr
 
 - English and Brazilian Portuguese, following the system language.
 - Light and dark themes, following the system theme.
-- Self-updates from GitHub Releases, downloaded in the background and never while you're broadcasting or watching. On Android they wait for Wi-Fi unless you tap Update.
+- Windows and Android self-updates from GitHub Releases, downloaded in the background and never while you're broadcasting or watching. On Android they wait for Wi-Fi unless you tap Update.
 - Settings (the gear at the top): version and updates, and on Windows a log file for figuring out dropped connections. It never holds full share codes or IP addresses, and nothing is sent anywhere.
 
 ### Keyboard shortcuts (player)
@@ -47,28 +47,20 @@ Every shortcut also has a button.
 
 ## Linux desktop (experimental)
 
-On Arch or CachyOS with KDE Wayland, install Node.js 22+, npm, PipeWire,
-xdg-desktop-portal and xdg-desktop-portal-kde. From the repository root:
+On Linux x86-64, download `Relay-X.Y.Z.AppImage` from the [latest release](https://github.com/davidambz/relay/releases/latest). In the download folder, replace X.Y.Z with the version you downloaded:
 
 ```sh
-npm ci
-npm run package -w @relay/desktop
-./apps/desktop/release/linux-unpacked/relay
+chmod +x Relay-X.Y.Z.AppImage
+./Relay-X.Y.Z.AppImage
 ```
 
-Keep the unpacked directory together. Choose **Enter code** to watch a
-Windows host using the same six-character codes and signaling settings.
-For broadcasting, choose **Go live**, set quality, then confirm
-and select a screen or window in the desktop portal. Cancel to retry.
+The AppImage bundles Electron and the app resources. On Arch or CachyOS with KDE Wayland, use PipeWire, xdg-desktop-portal and xdg-desktop-portal-kde. If the AppImage reports a missing libfuse.so.2, install `fuse2`. If FUSE mounts are restricted, run the same file with `./Relay-X.Y.Z.AppImage --appimage-extract-and-run`.
 
-**Send sound** is off for each new Linux broadcast. With `libpulse` and
-`pipewire-pulse` installed, enable it to share all sound from the default
-output, including voice calls and notifications, even for window shares.
-If the output monitor is unavailable, Relay continues with video alone.
+Choose **Enter code** to watch a Windows host using the same six-character codes and signaling settings. On Wayland, choose **Go live**, set quality, then confirm and select a screen or window in the desktop portal. On X11, select a thumbnail before confirming quality.
 
-Per-app sound filtering, the tray, fullscreen-game detection and installer
-updates are Windows-only. Closing the Linux window quits Relay. Rebuild
-to update. No Windows native helpers are required.
+**Send sound** is off for each new Linux broadcast. With `parec` (from `libpulse` on Arch) on your PATH and `pipewire-pulse` installed, enable it to share all sound from the default output, including voice calls and notifications, even for window shares. If the output monitor is unavailable, Relay continues with video alone.
+
+Per-app sound filtering, the tray, fullscreen-game detection and installer updates are Windows-only. Closing the Linux window quits Relay. Download a new AppImage to update. No Windows native helpers are required.
 
 ## Installing
 
@@ -179,6 +171,17 @@ npm run sync -w @relay/mobile
 cd apps/mobile/android && ./gradlew assembleDebug
 ```
 
+### Build a Linux x64 AppImage
+
+On Linux x86-64 with Node.js 22+ and npm, run from the repository root:
+
+```sh
+npm ci
+npm run appimage --workspace @relay/desktop
+```
+
+The output is `apps/desktop/release/Relay-0.0.0.AppImage` for a development build. The release workflow stamps the tag version before packaging.
+
 ### Releases
 
 Releases come from an annotated tag; there's no version file to bump:
@@ -188,7 +191,7 @@ git tag -a v0.2.0 -m "What changed, in plain words for the people downloading it
 git push origin v0.2.0
 ```
 
-`.github/workflows/release.yml` gates on lint, typecheck and tests, builds the native helpers, stamps the version, packages the app, builds `RelaySetup-0.2.0.exe` and publishes the release. The tag message becomes the release notes. Installed copies pick the release up on their next update check.
+`.github/workflows/release.yml` gates on lint, typecheck and tests, builds the native helpers, stamps the version, packages the app, builds `RelaySetup-0.2.0.exe` and publishes the release. The tag message becomes the release notes. The Linux job attaches `Relay-0.2.0.AppImage` to the same release independently of the Android job.
 
 ## Project layout
 
