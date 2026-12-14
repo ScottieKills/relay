@@ -9,5 +9,6 @@ release/
 # Planning docs stay local; only README.md is tracked (same rule as Umbra).
 *.md
 !README.md
+!.github/pull_request_template.md
 native/*/build/
 apps/desktop/installer/output/
