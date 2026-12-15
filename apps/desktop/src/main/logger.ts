@@ -80,7 +80,8 @@ export const log = {
 /** First line of every run: what's running where. */
 export function logStartup(instance: number | null) {
   log.info("app", `Relay ${app.getVersion()} started`, {
-    windows: os.release(),
+    platform: process.platform,
+    release: os.release(),
     arch: process.arch,
     electron: process.versions.electron,
     packaged: app.isPackaged,

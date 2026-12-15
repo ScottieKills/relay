@@ -16,8 +16,15 @@ export function createDesktopPlatform(api: RelayDesktopApi = window.relay): Plat
   return {
     kind: "desktop",
     appVersion: api.appVersion,
-    capabilities: { host: true, systemAudio: api.audioAvailable, floating: "window", selfUpdate: api.packaged },
-    listSources: () => api.listSources(),
+    capabilities: {
+      host: true,
+      systemPicker: api.systemPicker,
+      systemAudio: api.audioAvailable,
+      mixesAllAudio: api.mixesAllAudio,
+      floating: "window",
+      selfUpdate: api.canUpdate,
+    },
+    listSources: api.systemPicker ? undefined : () => api.listSources(),
     async captureSource(id, options) {
       // Tell main which source our picker chose, then ask Chromium for it;
       // main's display-media handler hands that exact source back.
@@ -47,7 +54,7 @@ export function createDesktopPlatform(api: RelayDesktopApi = window.relay): Plat
     // Through main: the renderer's navigator.clipboard needs document
     // focus, which a click doesn't always guarantee in Electron.
     copyText: (text) => api.copyText(text),
-    updates: api.packaged
+    updates: api.canUpdate
       ? {
           getStatus: () => api.updateGetStatus(),
           check: () => api.updateCheck(),
@@ -63,7 +70,7 @@ export function createDesktopPlatform(api: RelayDesktopApi = window.relay): Plat
           () => api.answerQuit(false),
         );
       }),
-    onFloatingHover: (listener) => api.onFloatingHover(listener),
+    onFloatingHover: api.shellTracksHover ? (listener) => api.onFloatingHover(listener) : undefined,
     log: (entry) => api.log(entry),
     openLogFolder: () => api.openLogFolder(),
   };

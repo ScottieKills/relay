@@ -10,6 +10,10 @@
   user-select: none;
 }
 
+.floating[data-drag="native"] {
+  -webkit-app-region: no-drag;
+}
+
 .video {
   width: 100%;
   height: 100%;

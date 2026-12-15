@@ -1,6 +1,6 @@
 # Relay
 
-Peer-to-peer screen sharing for Windows. One person broadcasts a monitor or a window, everyone else types a six-character code and watches. Video and sound go straight from the broadcaster's PC to each viewer over WebRTC; there is no Relay server in the middle.
+Peer-to-peer screen sharing for Windows and Linux (experimental). One person broadcasts a monitor or a window, everyone else types a six-character code and watches. Video and sound go straight from the broadcaster's PC to each viewer over WebRTC; there is no Relay server in the middle.
 
 Built for watching a friend's screen during a voice call: the broadcast can carry the PC's sound **without** echoing the call's voices back.
 
@@ -19,7 +19,7 @@ Built for watching a friend's screen during a voice call: the broadcast can carr
 - Change to another screen or window mid-broadcast, keeping the code and every viewer.
 - Lives in the notification area: closing the window keeps the broadcast going, and quitting mid-broadcast asks first.
 
-**Watching (Windows and Android)**
+**Watching (Windows, Linux and Android)**
 
 - Full-bleed player with volume, fullscreen and controls that hide after a couple of seconds. On touch, a tap shows or hides them.
 - Mini player:
@@ -32,7 +32,7 @@ Built for watching a friend's screen during a voice call: the broadcast can carr
 
 - English and Brazilian Portuguese, following the system language.
 - Light and dark themes, following the system theme.
-- Self-updates from GitHub Releases, downloaded in the background and never while you're broadcasting or watching. On Android they wait for Wi-Fi unless you tap Update.
+- Windows and Android self-updates from GitHub Releases, downloaded in the background and never while you're broadcasting or watching. On Android they wait for Wi-Fi unless you tap Update.
 - Settings (the gear at the top): version and updates, and on Windows a log file for figuring out dropped connections. It never holds full share codes or IP addresses, and nothing is sent anywhere.
 
 ### Keyboard shortcuts (player)
@@ -44,6 +44,23 @@ Built for watching a friend's screen during a voice call: the broadcast can carr
 | `P` | Mini player |
 
 Every shortcut also has a button.
+
+## Linux desktop (experimental)
+
+On Linux x86-64, download `Relay-X.Y.Z.AppImage` from the [latest release](https://github.com/davidambz/relay/releases/latest). In the download folder, replace X.Y.Z with the version you downloaded:
+
+```sh
+chmod +x Relay-X.Y.Z.AppImage
+./Relay-X.Y.Z.AppImage
+```
+
+The AppImage bundles Electron and the app resources. On Arch or CachyOS with KDE Wayland, use PipeWire, xdg-desktop-portal and xdg-desktop-portal-kde. If the AppImage reports a missing libfuse.so.2, install `fuse2`. If FUSE mounts are restricted, run the same file with `./Relay-X.Y.Z.AppImage --appimage-extract-and-run`.
+
+Choose **Enter code** to watch a Windows host using the same six-character codes and signaling settings. On Wayland, choose **Go live**, set quality, then confirm and select a screen or window in the desktop portal. On X11, select a thumbnail before confirming quality.
+
+**Send sound** is off for each new Linux broadcast. With `parec` (from `libpulse` on Arch) on your PATH and `pipewire-pulse` installed, enable it to share all sound from the default output, including voice calls and notifications, even for window shares. If the output monitor is unavailable, Relay continues with video alone.
+
+Per-app sound filtering, the tray, fullscreen-game detection and installer updates are Windows-only. Closing the Linux window quits Relay. Download a new AppImage to update. No Windows native helpers are required.
 
 ## Installing
 
@@ -111,7 +128,7 @@ Relay keeps its settings in `%APPDATA%\Relay\settings.json`. Under the `session`
 ### Requirements
 
 - [Node.js](https://nodejs.org/) 22+.
-- Windows 10 2004+ to run the desktop app.
+- Windows 10 2004+ or Linux (tested on CachyOS with KDE Wayland) for the desktop app.
 - For sound and the window filter, build the native helpers with CMake and the MSVC build tools: see [`native/audiocap`](native/audiocap/README.md) and [`native/winlist`](native/winlist/README.md). Without them Relay still runs, video only, and lists every capturable window.
 
 The UI, the core and the tests also run on Linux and macOS (CI runs them on Ubuntu).
@@ -154,6 +171,17 @@ npm run sync -w @relay/mobile
 cd apps/mobile/android && ./gradlew assembleDebug
 ```
 
+### Build a Linux x64 AppImage
+
+On Linux x86-64 with Node.js 22+ and npm, run from the repository root:
+
+```sh
+npm ci
+npm run appimage --workspace @relay/desktop
+```
+
+The output is `apps/desktop/release/Relay-0.0.0.AppImage` for a development build. The release workflow stamps the tag version before packaging.
+
 ### Releases
 
 Releases come from an annotated tag; there's no version file to bump:
@@ -163,7 +191,7 @@ git tag -a v0.2.0 -m "What changed, in plain words for the people downloading it
 git push origin v0.2.0
 ```
 
-`.github/workflows/release.yml` gates on lint, typecheck and tests, builds the native helpers, stamps the version, packages the app, builds `RelaySetup-0.2.0.exe` and publishes the release. The tag message becomes the release notes. Installed copies pick the release up on their next update check.
+`.github/workflows/release.yml` gates on lint, typecheck and tests, builds the native helpers, stamps the version, packages the app, builds `RelaySetup-0.2.0.exe` and publishes the release. The tag message becomes the release notes. The Linux job attaches `Relay-0.2.0.AppImage` to the same release independently of the Android job.
 
 ## Project layout
 

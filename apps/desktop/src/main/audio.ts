@@ -1,63 +1,22 @@
 // Relay — Copyright (C) 2026 David Ambrozio
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { MessageChannelMain, type MessagePortMain, type WebContents } from "electron";
-import { resolveNativeTool } from "./nativeTools";
-import { hwndFromSourceId, listOpenWindows } from "./windowList";
+import type { AudioBackend, AudioInput, AudioMode } from "./audioBackend";
+import { linuxAudio } from "./audio.linux";
+import { windowsAudio } from "./audio.windows";
 
-// System audio for a broadcast, from native/audiocap (WASAPI process
-// loopback). Chromium's own loopback captures the whole system, Discord's
-// voice chat included; audiocap can capture one app, or everything but one.
-
-export type AudioMode = { kind: "include"; pid: number } | { kind: "exclude"; pid: number } | { kind: "system" };
-
+const backend: AudioBackend = process.platform === "linux" ? linuxAudio : windowsAudio;
 const BYTES_PER_FRAME = 8; // float32 x 2 channels
 
 export function isAudioAvailable(): boolean {
-  return resolveNativeTool("audiocap") !== null;
-}
-
-function findDiscordRoot(exe: string): Promise<number | null> {
-  return new Promise((resolve) => {
-    execFile(exe, ["--find-discord"], { timeout: 3000, windowsHide: true }, (error, stdout) => {
-      const pid = Number.parseInt(String(stdout).trim(), 10);
-      resolve(error || !Number.isFinite(pid) ? null : pid);
-    });
-  });
-}
-
-/**
- * Which sound goes with a source:
- * - a window: only its app (the window owner's process tree). Discord is
- *   naturally left out unless you're sharing Discord itself.
- * - a monitor (or a window we can't attribute, e.g. UWP frames owned by
- *   ApplicationFrameHost): everything except Discord's process tree, or
- *   the whole system when Discord isn't running.
- */
-export async function resolveAudioMode(exe: string, sourceId: string): Promise<AudioMode> {
-  const hwnd = hwndFromSourceId(sourceId);
-  if (hwnd !== null) {
-    const windows = await listOpenWindows();
-    const owner = windows?.find((window) => window.hwnd === hwnd);
-    if (owner && owner.pid > 0 && owner.exe.toLowerCase() !== "applicationframehost.exe") {
-      return { kind: "include", pid: owner.pid };
-    }
-  }
-  const discord = await findDiscordRoot(exe);
-  return discord !== null ? { kind: "exclude", pid: discord } : { kind: "system" };
-}
-
-function argsFor(mode: AudioMode): string[] {
-  if (mode.kind === "include") return ["--include", String(mode.pid)];
-  if (mode.kind === "exclude") return ["--exclude", String(mode.pid)];
-  return ["--system"];
+  return backend.available();
 }
 
 interface Capture {
   /** Identifies this capture, so stopping an old one can't stop its successor. */
   id: number;
-  child: ChildProcessWithoutNullStreams;
+  input: AudioInput;
   port: MessagePortMain;
 }
 
@@ -65,21 +24,22 @@ const captures = new Map<number, Capture>();
 let nextCaptureId = 1;
 
 /**
- * Starts audiocap for a renderer and hands it a MessagePort that receives
+ * Starts audio capture for a renderer and hands it a MessagePort that receives
  * ArrayBuffers of interleaved float32 48 kHz stereo PCM. Replaces any
  * capture that renderer already had (switching sources mid-broadcast).
  * Resolves with the capture's id, for stopAudio.
  */
 export async function startAudio(contents: WebContents, sourceId: string): Promise<{ id: number; mode: AudioMode }> {
-  const exe = resolveNativeTool("audiocap");
-  if (!exe) throw new Error("audiocap.exe not found");
+  const input = await backend.start(sourceId);
+  if (contents.isDestroyed()) {
+    input.stop();
+    throw new Error("Audio client closed");
+  }
   stopAudio(contents.id);
-  const mode = await resolveAudioMode(exe, sourceId);
-
-  const child = spawn(exe, argsFor(mode), { windowsHide: true });
+  const { child, mode } = input;
   const { port1, port2 } = new MessageChannelMain();
   const id = nextCaptureId++;
-  captures.set(contents.id, { id, child, port: port1 });
+  captures.set(contents.id, { id, input, port: port1 });
   contents.postMessage("audio:port", null, [port2]);
   port1.start();
 
@@ -95,13 +55,16 @@ export async function startAudio(contents: WebContents, sourceId: string): Promi
     frames.set(data.subarray(0, usable));
     port1.postMessage(frames.buffer);
   });
-  child.stderr.on("data", (line: Buffer) => console.log("[audiocap]", String(line).trim()));
-  child.on("exit", (code) => {
-    if (captures.get(contents.id)?.child === child) captures.delete(contents.id);
+  child.stderr.on("data", (line: Buffer) => console.log("[audio]", String(line).trim()));
+  const onDestroyed = () => stopAudio(contents.id, id);
+  child.on("error", (error) => console.warn("Audio capture failed", error));
+  child.on("close", (code) => {
+    contents.removeListener("destroyed", onDestroyed);
+    if (captures.get(contents.id)?.input === input) captures.delete(contents.id);
     port1.close();
-    if (code) console.warn("audiocap exited with code", code);
+    if (code) console.warn("Audio capture exited with code", code);
   });
-  contents.once("destroyed", () => stopAudio(contents.id));
+  contents.once("destroyed", onDestroyed);
   return { id, mode };
 }
 
@@ -111,10 +74,7 @@ export function stopAudio(contentsId: number, captureId?: number) {
   if (!capture || (captureId !== undefined && capture.id !== captureId)) return;
   captures.delete(contentsId);
   capture.port.close();
-  // Closing stdin is audiocap's clean stop signal; kill if it lingers.
-  capture.child.stdin.end();
-  const timer = setTimeout(() => capture.child.kill(), 1000);
-  capture.child.once("exit", () => clearTimeout(timer));
+  capture.input.stop();
 }
 
 export function stopAllAudio() {

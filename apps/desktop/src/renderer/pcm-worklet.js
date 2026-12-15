@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Plays interleaved float32 stereo PCM pushed from the main thread (from
-// audiocap) into the Web Audio graph, which turns it into a MediaStream
+// the audio backend) into the Web Audio graph, which turns it into a MediaStream
 // track for the broadcast.
 //
-// The ring buffer is deliberately small: the pipe from audiocap is local
+// The ring buffer is deliberately small: the pipe from the audio backend is local
 // and reliable, so any extra buffering would only delay sound relative
 // to video (WebRTC's lip sync can't compensate for it). It primes to
 // ~30 ms, and if it ever grows past ~100 ms (clock drift between the

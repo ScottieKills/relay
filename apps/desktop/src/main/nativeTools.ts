@@ -13,6 +13,7 @@ import { app } from "electron";
  * Returns null when the exe isn't there.
  */
 export function resolveNativeTool(name: string): string | null {
+  if (process.platform !== "win32") return null;
   const override = app.isPackaged ? undefined : process.env[`RELAY_${name.toUpperCase()}`];
   const candidates = override
     ? [override]

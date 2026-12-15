@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { applyQualityToTrack, videoProfileFor, type CaptureSource, type CaptureSourceKind } from "@relay/core";
+import { SYSTEM_PICKER_ID, applyQualityToTrack, videoProfileFor, type CaptureSource, type CaptureSourceKind } from "@relay/core";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { QualityPicker } from "../components/QualityPicker";
@@ -42,6 +42,7 @@ export function GoLiveDialog({ onClose, onStarted, mode = "start", audio: fixedA
   const switching = mode === "switch";
   const { t } = useI18n();
   const platform = usePlatform();
+  const systemPicker = platform.capabilities.systemPicker;
   const [step, setStep] = useState<"source" | "confirm">("source");
   const [kind, setKind] = useState<CaptureSourceKind>("screen");
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
@@ -64,6 +65,7 @@ export function GoLiveDialog({ onClose, onStarted, mode = "start", audio: fixedA
 
   // Initial state is already "loading", so the first fetch needs no reset.
   useEffect(() => {
+    if (systemPicker) return;
     let cancelled = false;
     void fetchSources().then((next) => {
       if (!cancelled) setLoad(next);
@@ -71,7 +73,7 @@ export function GoLiveDialog({ onClose, onStarted, mode = "start", audio: fixedA
     return () => {
       cancelled = true;
     };
-  }, [fetchSources]);
+  }, [fetchSources, systemPicker]);
 
   function refresh() {
     setLoad({ status: "loading" });
@@ -95,18 +97,18 @@ export function GoLiveDialog({ onClose, onStarted, mode = "start", audio: fixedA
   }
 
   async function start() {
-    if (!selected || !platform.captureSource) return;
+    if ((!systemPicker && !selected) || !platform.captureSource) return;
     setStarting(true);
     setCaptureError(false);
     try {
       const { contentHint } = videoProfileFor(quality);
-      const stream = await platform.captureSource(selected.id, { contentHint, audio: canSendAudio && audio });
+      const stream = await platform.captureSource(selected?.id ?? SYSTEM_PICKER_ID, { contentHint, audio: canSendAudio && audio });
       const [track] = stream.getVideoTracks();
       if (track) {
         // A failed constraint (odd source) still leaves a working stream.
         await applyQualityToTrack(track, quality).catch((error) => console.warn("Couldn't apply quality", error));
       }
-      onStarted({ stream, sourceName: selected.name, quality });
+      onStarted({ stream, sourceName: selected?.name || track?.label?.trim() || t.picker.screenName, quality });
     } catch (error) {
       console.error("Failed to capture source", error);
       setCaptureError(true);
@@ -118,15 +120,15 @@ export function GoLiveDialog({ onClose, onStarted, mode = "start", audio: fixedA
   // Mid-capture, closing would still go live (or switch) once it resolves.
   const close = starting ? () => {} : onClose;
 
-  if (step === "confirm" && selected) {
+  if (systemPicker || (step === "confirm" && selected)) {
     return (
       <Dialog
         title={title}
         onClose={close}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setStep("source")} disabled={starting}>
-              <BackIcon /> {t.picker.back}
+            <Button variant="ghost" onClick={systemPicker ? close : () => setStep("source")} disabled={starting}>
+              {systemPicker ? t.picker.cancel : <><BackIcon /> {t.picker.back}</>}
             </Button>
             <span className={styles.footerSpacer} />
             <Button variant="primary" disabled={starting} onClick={() => void start()}>
@@ -146,22 +148,26 @@ export function GoLiveDialog({ onClose, onStarted, mode = "start", audio: fixedA
             <h3 id="golive-streaming" className="label">
               {t.picker.streamingLabel}
             </h3>
-            <div className={styles.chosen}>
-              <img className={styles.chosenThumb} src={selected.thumbnail} alt="" />
-              {selected.icon && <img className={styles.appIcon} src={selected.icon} alt="" />}
-              <span className={styles.chosenName} title={selected.name}>
-                {selected.name}
-              </span>
-              <Button variant="secondary" onClick={() => setStep("source")} disabled={starting}>
-                {t.picker.change}
-              </Button>
-            </div>
+            {selected ? (
+              <div className={styles.chosen}>
+                <img className={styles.chosenThumb} src={selected.thumbnail} alt="" />
+                {selected.icon && <img className={styles.appIcon} src={selected.icon} alt="" />}
+                <span className={styles.chosenName} title={selected.name}>
+                  {selected.name}
+                </span>
+                <Button variant="secondary" onClick={() => setStep("source")} disabled={starting}>
+                  {t.picker.change}
+                </Button>
+              </div>
+            ) : (
+              <div className={styles.chosen}>{t.picker.systemPicker}</div>
+            )}
           </section>
 
           {canSendAudio && !switching && (
             <Toggle
               label={t.quality.audioLabel}
-              description={t.quality.audioDescription}
+              description={platform.capabilities.mixesAllAudio ? t.quality.mixDescription : t.quality.audioDescription}
               checked={audio}
               onChange={setAudio}
             />

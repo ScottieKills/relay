@@ -33,6 +33,8 @@ export interface Strings {
     title: string;
     /** The dialog's title when picking a new source mid-broadcast. */
     switchTitle: string;
+    screenName: string;
+    systemPicker: string;
     streamingLabel: string;
     change: string;
     cancel: string;
@@ -52,6 +54,7 @@ export interface Strings {
     fps30Hint: string;
     applyFailed: string;
     audioLabel: string;
+    mixDescription: string;
     audioDescription: string;
   };
   dialog: {

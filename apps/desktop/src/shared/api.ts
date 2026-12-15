@@ -15,18 +15,24 @@ export interface InstanceInfo {
 export interface RelayDesktopApi {
   appVersion: string;
   instance: InstanceInfo;
-  /** native/audiocap is present, so broadcasts can carry system audio. */
+  /** Output includes other applications and calls. */
+  mixesAllAudio: boolean;
+  /** A system audio backend is installed. */
   audioAvailable: boolean;
   /**
-   * Starts audiocap for a source (replacing this window's previous one);
+   * Starts audio capture for a source (replacing this window's previous one);
    * a MessagePort with PCM follows via window.postMessage. Resolves with
    * the capture's id.
    */
   audioStart(sourceId: string): Promise<number>;
   /** Stops that capture, if it's still the current one. */
   audioStop(captureId: number): Promise<void>;
-  /** Packaged build (installed through Inno Setup): self-update is possible. */
-  packaged: boolean;
+  /** This build supports automatic updates. */
+  canUpdate: boolean;
+  /** Source selection happens during capture. */
+  systemPicker: boolean;
+  /** The shell tracks the pointer over a draggable video surface. */
+  shellTracksHover: boolean;
   updateGetStatus(): Promise<UpdateStatus>;
   updateCheck(): Promise<void>;
   updateApply(): Promise<void>;

@@ -33,6 +33,8 @@ export const en: Strings = {
     qualityLabel: "Quality",
     title: "Share your screen",
     switchTitle: "Change source",
+    screenName: "Screen",
+    systemPicker: "Choose a screen or window in the system dialog",
     streamingLabel: "What you're broadcasting",
     change: "Change",
     cancel: "Cancel",
@@ -51,6 +53,7 @@ export const en: Strings = {
     fps30Hint: "Text and code",
     applyFailed: "Couldn't apply that quality to this source.",
     audioLabel: "Send sound",
+    mixDescription: "Shares all sound from your default output, including Discord and other apps, even when sharing one window.",
     audioDescription: "A window sends only its app's sound. A monitor sends everything except Discord.",
   },
   dialog: {
